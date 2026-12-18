@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Lost and Found - Login</title>
+    <link rel="stylesheet" href="Login.css">
+</head>
+<body>
+
+    <header>
+        <h1>Campus Lost & Found Platform</h1>
+
+        <nav>
+            <a href="Registration.html">Home</a>
+            <a href="#">Lost</a>
+            <a href="#">Found</a>
+            <a href="#">Collect</a>
+        </nav>
+    </header>
+
+    <main class="login-main">
+
+        <div class="login-card">
+
+            <h2>Login to Your Account</h2>
+
+            <p class="description">
+                Welcome back! Login to find your lost items.
+            </p>
+
+            <form id="loginForm" novalidate>
+
+                <label for="email">Email / Student ID</label>
+                <input type="text" id="email" placeholder="Enter your email or ID">
+                <span class="error" id="emailError"></span>
+
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter your password">
+                <span class="error" id="passwordError"></span>
+
+                <p class="forgot-link">
+                    <a href="#">Forgot Password?</a>
+                </p>
+
+                <button type="submit">Login</button>
+
+            </form>
+
+            <p id="result"></p>
+
+            <p class="account-link">
+                Don't have an account?
+                <a href="Registration.html">Register</a>
+            </p>
+
+        </div>
+
+    </main>
+
+    <script src="Login.js"></script>
+</body>
+</html>

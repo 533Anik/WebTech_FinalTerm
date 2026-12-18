@@ -1,0 +1,127 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    /* campus.jpg nam e ekta photo same folder e rakhle background hobe */
+    background-color: #8fb3a0;
+    background-image: url("AIUB_Backgroundimage.webp");
+    background-size: cover;
+    background-position: center;
+}
+
+/* ---------- Navbar ---------- */
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #ffffff;
+    padding: 10px 30px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    position: sticky;
+    top: 0;
+}
+
+.logo {
+    color: #1f6f7d;
+    margin: 0;
+}
+
+.navbar nav a {
+    text-decoration: none;
+    color: black;
+    margin: 0 12px;
+}
+
+.navbar nav a:hover {
+    color: #1f6f7d;
+}
+
+/* ---------- Container ---------- */
+.container {
+    width: 450px;
+    margin: 30px auto;
+    background-color: rgba(255, 255, 255, 0.8);
+    padding: 15px;
+    border-radius: 10px;
+}
+
+/* ---------- Tabs ---------- */
+.tabs {
+    display: flex;
+    margin-bottom: 15px;
+}
+
+.tab {
+    flex: 1;
+    padding: 10px;
+    font-size: 16px;
+    border: 1px solid #1f6f7d;
+    background-color: #ffffff;
+    cursor: pointer;
+}
+
+.tab.active {
+    background-color: #1f6f7d;
+    color: white;
+}
+
+/* ---------- Form Card ---------- */
+.card {
+    background-color: #ffffff;
+    border: 2px solid #1f6f7d;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.card h2 {
+    text-align: center;
+}
+
+#foundForm {
+    display: none;
+}
+
+label {
+    display: block;
+    margin-top: 10px;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 8px;
+    margin-top: 4px;
+    box-sizing: border-box;
+    border: 1px solid #aaa;
+    border-radius: 5px;
+}
+
+.error {
+    color: red;
+    font-size: 13px;
+}
+
+.submit {
+    width: 100%;
+    margin-top: 15px;
+    padding: 10px;
+    background-color: #1f6f7d;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.submit:hover {
+    background-color: #134850;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 768px) {
+    .navbar {
+        flex-direction: column;
+    }
+    .container {
+        width: 90%;
+    }
+}
