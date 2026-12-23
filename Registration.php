@@ -4,16 +4,15 @@ require_once __DIR__ . "/config/db.php";
 
 $message = "";
 $errors = [];
+
 $fullname = "";
 $studentid = "";
 $email = "";
 $phone = "";
 $usertype = "";
 
-// Check whether the form was submitted
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // Get form values
     $fullname = trim($_POST["fullname"] ?? "");
     $studentid = trim($_POST["studentid"] ?? "");
     $phone = trim($_POST["phone"] ?? "");
@@ -22,48 +21,39 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST["password"] ?? "";
     $confirm_password = $_POST["confirm_password"] ?? "";
 
-    // Generate AIUB email
     $email = $studentid . "@student.aiub.edu";
 
-    // 1. Full Name Validation
+    // Full name validation
     if ($fullname === "") {
         $errors["fullname"] = "Full name is required.";
     } elseif (!preg_match("/^[a-zA-Z ]+$/", $fullname)) {
-        $errors["fullname"] = "Name can contain only letters and spaces.";
+        $errors["fullname"] = "Only letters and spaces are allowed.";
     } elseif (strlen($fullname) < 3 || strlen($fullname) > 100) {
         $errors["fullname"] = "Name must be between 3 and 100 characters.";
     }
 
-    // 2. Student ID Validation
+    // Student ID validation
     if ($studentid === "") {
         $errors["studentid"] = "Student ID is required.";
     } elseif (!preg_match("/^[0-9]{2}-[0-9]{5}-[0-9]$/", $studentid)) {
-        $errors["studentid"] = "Enter a valid Student ID (23-53637-3).";
+        $errors["studentid"] = "Enter a valid Student ID.";
     }
 
-    // 3. Email Validation
-    if ($studentid !== "" &&
-        !preg_match("/^[0-9]{2}-[0-9]{5}-[0-9]$/", $studentid)) {
-        $errors["email"] = "Valid Student ID is required for AIUB email.";
-    }
-
-    // 4. Phone Number Validation
+    // Phone validation
     if ($phone === "") {
         $errors["phone"] = "Phone number is required.";
     } elseif (!preg_match("/^01[3-9][0-9]{8}$/", $phone)) {
         $errors["phone"] = "Enter a valid Bangladeshi phone number.";
     }
 
-    // 5. User Type Validation
+    // User type validation
     $allowed_types = ["Student", "Faculty", "Staff", "Admin"];
 
-    if ($usertype === "") {
-        $errors["usertype"] = "Please select a user type.";
-    } elseif (!in_array($usertype, $allowed_types, true)) {
-        $errors["usertype"] = "Invalid user type selected.";
+    if (!in_array($usertype, $allowed_types, true)) {
+        $errors["usertype"] = "Please select a valid user type.";
     }
 
-    // 6. Password Validation
+    // Password validation
     if ($password === "") {
         $errors["password"] = "Password is required.";
     } elseif (
@@ -73,71 +63,96 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         !preg_match("/[0-9]/", $password) ||
         !preg_match("/[^a-zA-Z0-9]/", $password)
     ) {
-        $errors["password"] = "Password must contain 8 characters, uppercase, lowercase, number and special character.";
+        $errors["password"] =
+            "Password needs 8 characters, uppercase, lowercase, number and special character.";
     }
 
-    // 7. Confirm Password Validation
+    // Confirm password
     if ($confirm_password === "") {
         $errors["confirm_password"] = "Please confirm your password.";
     } elseif ($password !== $confirm_password) {
         $errors["confirm_password"] = "Passwords do not match.";
     }
 
-    // Check duplicate Student ID and Email
+    // Check duplicate account
     if (empty($errors)) {
 
-        $sql = "SELECT id FROM users WHERE studentid = ? OR email = ?";
-
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ss", $studentid, $email);
-        $stmt->execute();
-
-        $result = $stmt->get_result();
-
-        if ($result->num_rows > 0) {
-            $errors["studentid"] = "This Student ID or email is already registered.";
-        }
-
-        $stmt->close();
-    }
-
-    // Insert data if there are no errors
-    if (empty($errors)) {
-
-        // Securely hash the password
-        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-
-        $sql = "INSERT INTO users
-                (fullname, studentid, email, phone, usertype, password)
-                VALUES (?, ?, ?, ?, ?, ?)";
-
-        $stmt = $conn->prepare($sql);
-
-        $stmt->bind_param(
-            "ssssss",
-            $fullname,
-            $studentid,
-            $email,
-            $phone,
-            $usertype,
-            $hashed_password
+        $stmt = $conn->prepare(
+            "SELECT id FROM users WHERE studentid = ? OR email = ?"
         );
 
-        if ($stmt->execute()) {
-            $message = "Account created successfully! You can now log in.";
-
-            // Clear form values after successful registration
-            $fullname = "";
-            $studentid = "";
-            $email = "";
-            $phone = "";
-            $usertype = "";
+        if (!$stmt) {
+            $errors["general"] = "Database error.";
         } else {
-            $message = "Registration failed. Please try again.";
-        }
+            $stmt->bind_param("ss", $studentid, $email);
+            $stmt->execute();
 
-        $stmt->close();
+            $result = $stmt->get_result();
+
+            if ($result->num_rows > 0) {
+                $errors["studentid"] =
+                    "Student ID or email is already registered.";
+            }
+
+            $stmt->close();
+        }
     }
+
+    // Insert account
+    if (empty($errors)) {
+
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+        $stmt = $conn->prepare(
+            "INSERT INTO users
+            (fullname, studentid, email, phone, usertype, password)
+            VALUES (?, ?, ?, ?, ?, ?)"
+        );
+
+        if (!$stmt) {
+            $errors["general"] = "Database error.";
+        } else {
+
+            $stmt->bind_param(
+                "ssssss",
+                $fullname,
+                $studentid,
+                $email,
+                $phone,
+                $usertype,
+                $hashed_password
+            );
+
+            if ($stmt->execute()) {
+                $message = "Account created successfully! You can now log in.";
+            } else {
+                $errors["general"] = "Registration failed. Please try again.";
+            }
+
+            $stmt->close();
+        }
+    }
+
+    // Return JSON response
+    header("Content-Type: application/json; charset=UTF-8");
+
+    if (!empty($errors)) {
+        http_response_code(422);
+
+        echo json_encode([
+            "success" => false,
+            "message" => "Please correct the errors.",
+            "errors" => $errors
+        ]);
+    } else {
+        echo json_encode([
+            "success" => true,
+            "message" => $message,
+            "errors" => []
+        ]);
+    }
+
+    exit;
 }
 ?>
 
@@ -176,11 +191,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 Join the platform to list lost items or find what you've missed.
             </p>
 
-            <?php if ($message !== ""): ?>
-                <p id="result">
-                    <?php echo htmlspecialchars($message); ?>
-                </p>
-            <?php endif; ?>
+           <p id="result" hidden></p>
 
             <form id="registrationForm" method="POST"
                   action="Registration.php" novalidate>
@@ -191,9 +202,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     placeholder="Enter your full name"
                     value="<?php echo htmlspecialchars($fullname); ?>">
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["fullname"] ?? ""); ?>
-                </span>
+                <span class="error" id="fullnameError"></span>
 
 
                 <label for="studentid">Student ID</label>
@@ -202,9 +211,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     placeholder="e.g. 23-53637-3"
                     value="<?php echo htmlspecialchars($studentid); ?>">
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["studentid"] ?? ""); ?>
-                </span>
+               <span class="error" id="studentidError"></span>
 
 
                 <label for="email">AIUB Email</label>
@@ -213,9 +220,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     placeholder="Student ID@student.aiub.edu"
                     value="<?php echo htmlspecialchars($email); ?>" readonly>
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["email"] ?? ""); ?>
-                </span>
+                <span class="error" id="emailError"></span>
 
 
                 <label for="phone">Phone Number</label>
@@ -224,9 +229,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     placeholder="01XXXXXXXXX"
                     value="<?php echo htmlspecialchars($phone); ?>">
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["phone"] ?? ""); ?>
-                </span>
+                <span class="error" id="phoneError"></span>
 
 
                 <label for="usertype">User Type</label>
@@ -257,9 +260,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 </select>
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["usertype"] ?? ""); ?>
-                </span>
+                <span class="error" id="usertypeError"></span>
 
 
                 <label for="password">Password</label>
@@ -267,9 +268,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 <input type="password" id="password" name="password"
                     placeholder="Enter your password">
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["password"] ?? ""); ?>
-                </span>
+                <span class="error" id="passwordError"></span>
 
 
                 <label for="confirm-password">Confirm Password</label>
@@ -278,9 +277,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     name="confirm_password"
                     placeholder="Confirm your password">
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["confirm_password"] ?? ""); ?>
-                </span>
+                <span class="error" id="confirmError"></span>
 
 
                 <button type="submit">Create Account</button>
@@ -296,19 +293,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     </main>
 
-    <script>
-        // Automatically generate AIUB email from Student ID
-        const studentInput = document.getElementById("studentid");
-        const emailInput = document.getElementById("email");
-
-        studentInput.addEventListener("input", function () {
-            if (this.value.trim() !== "") {
-                emailInput.value = this.value.trim() + "@student.aiub.edu";
-            } else {
-                emailInput.value = "";
-            }
-        });
-    </script>
+    <script src="Registration.js"></script>
+</body>
+</html>
 
 </body>
 </html>

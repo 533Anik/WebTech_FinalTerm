@@ -1,18 +1,23 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Campus Lost and Found - Login</title>
+
     <link rel="stylesheet" href="Login.css">
 </head>
+
 <body>
 
     <header>
         <h1>Campus Lost & Found Platform</h1>
 
         <nav>
-            <a href="Registration.html">Home</a>
+            <a href="Registration_backup.html">Home</a>
             <a href="#">Lost</a>
             <a href="#">Found</a>
             <a href="#">Collect</a>
@@ -31,27 +36,65 @@
 
             <form id="loginForm" novalidate>
 
+                <!-- Email or Student ID -->
                 <label for="email">Email / Student ID</label>
-                <input type="text" id="email" placeholder="Enter your email or ID">
+
+                <input
+                    type="text"
+                    id="email"
+                    name="login_id"
+                    placeholder="Enter your email or ID"
+                >
+
                 <span class="error" id="emailError"></span>
 
+
+                <!-- Password -->
                 <label for="password">Password</label>
-                <input type="password" id="password" placeholder="Enter your password">
+
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter your password"
+                >
+
                 <span class="error" id="passwordError"></span>
 
+
+                <!-- Forgot Password -->
                 <p class="forgot-link">
                     <a href="#">Forgot Password?</a>
                 </p>
 
-                <button type="submit">Login</button>
+
+                <!-- Remember Me -->
+                <label class="remember-label">
+                    <input
+                        type="checkbox"
+                        id="remember"
+                        name="remember"
+                    >
+                    Remember Me
+                </label>
+
+
+                <!-- Login Button -->
+                <button type="submit">
+                    Login
+                </button>
 
             </form>
 
-            <p id="result"></p>
 
+            <!-- Result Message -->
+            <p id="result" hidden></p>
+
+
+            <!-- Registration Link -->
             <p class="account-link">
                 Don't have an account?
-                <a href="Registration.html">Register</a>
+                <a href="Registration_backup.html">Register</a>
             </p>
 
         </div>
@@ -59,5 +102,6 @@
     </main>
 
     <script src="Login.js"></script>
+
 </body>
 </html>

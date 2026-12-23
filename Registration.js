@@ -1,163 +1,186 @@
+// Get HTML elements
+var form = document.getElementById("registrationForm");
 
-const form = document.getElementById("registrationForm");
+var studentInput = document.getElementById("studentid");
+var emailInput = document.getElementById("email");
+var resultMessage = document.getElementById("result");
 
-const studentid = document.getElementById("studentid");
-const email = document.getElementById("email");
+// Automatically generate AIUB email
+studentInput.addEventListener("input", function () {
 
-studentid.addEventListener("input", function () {
-    let id = studentid.value.trim();
-
-    if (/^[0-9]{2}-[0-9]{5}-[0-9]$/.test(id)) {
-        email.value = id + "@student.aiub.edu";
+    if (this.value.trim() !== "") {
+        emailInput.value =
+            this.value.trim() + "@student.aiub.edu";
     } else {
-        email.value = "";
+        emailInput.value = "";
     }
 });
 
+// Error field mapping
+var errorFields = {
+    fullname: "fullnameError",
+    studentid: "studentidError",
+    email: "emailError",
+    phone: "phoneError",
+    usertype: "usertypeError",
+    password: "passwordError",
+    confirm_password: "confirmError"
+};
+
+// Clear previous errors
+function clearErrors() {
+
+    for (var field in errorFields) {
+        document.getElementById(
+            errorFields[field]
+        ).textContent = "";
+    }
+
+    document.querySelectorAll(".errorBorder").forEach(function (element) {
+        element.classList.remove("errorBorder");
+    });
+
+    resultMessage.textContent = "";
+    resultMessage.hidden = true;
+}
+
+// Display errors
+function showErrors(errors) {
+
+    for (var field in errors) {
+
+        if (field === "general") {
+            resultMessage.textContent = errors[field];
+            resultMessage.style.color = "red";
+            resultMessage.hidden = false;
+            continue;
+        }
+
+        var errorID = errorFields[field];
+
+        if (errorID) {
+
+            document.getElementById(errorID).textContent =
+                errors[field];
+
+            var input = form.elements[field];
+
+            if (input) {
+                input.classList.add("errorBorder");
+            }
+        }
+    }
+}
+
+// AJAX form submission
 form.addEventListener("submit", function (event) {
+
     event.preventDefault();
+
     clearErrors();
 
-    let fullname = document.getElementById("fullname");
-    let phone = document.getElementById("phone");
-    let usertype = document.getElementById("usertype");
-    let password = document.getElementById("password");
-    let confirm = document.getElementById("confirm-password");
+    var submitButton = form.querySelector(
+        'button[type="submit"]'
+    );
 
-    let valid = true;
+    submitButton.disabled = true;
+    submitButton.textContent = "Creating Account...";
 
-    if (fullname.value.trim() === "") {
-        showError(fullname, "fullnameError", "Full name is required.");
-        valid = false;
-    } else if (!/^[A-Za-z ]+$/.test(fullname.value.trim())) {
-        showError(fullname, "fullnameError", "Only letters and spaces are allowed.");
-        valid = false;
-    } else if (fullname.value.trim().length < 3) {
-        showError(fullname, "fullnameError", "Name must be at least 3 characters.");
-        valid = false;
-    } else {
-        showSuccess(fullname);
-    }
+    // 1. Create XMLHttpRequest object
+    var xhttp = new XMLHttpRequest();
 
-    if (studentid.value.trim() === "") {
-        showError(studentid, "studentidError", "Student ID is required.");
-        valid = false;
-    } else if (!/^[0-9]{2}-[0-9]{5}-[0-9]$/.test(studentid.value.trim())) {
-        showError(studentid, "studentidError", "Use the format 23-53637-3.");
-        valid = false;
-    } else {
-        showSuccess(studentid);
-    }
+    // 2. Configure POST request
+    xhttp.open("POST", form.action, true);
 
-    if (email.value === "") {
-        showError(email, "emailError", "Enter a valid Student ID first.");
-        valid = false;
-    } else {
-        showSuccess(email);
-    }
+    // 3. Tell PHP that this is an AJAX request
+    xhttp.setRequestHeader(
+        "X-Requested-With",
+        "XMLHttpRequest"
+    );
 
-    if (phone.value.trim() === "") {
-        showError(phone, "phoneError", "Phone number is required.");
-        valid = false;
-    } else if (!/^01[3-9][0-9]{8}$/.test(phone.value.trim())) {
-        showError(phone, "phoneError", "Must be 11 digits starting with 013-019.");
-        valid = false;
-    } else {
-        showSuccess(phone);
-    }
+    // 4. Handle server response
+    xhttp.onreadystatechange = function () {
 
-    if (usertype.value === "") {
-        showError(usertype, "usertypeError", "Please select a user type.");
-        valid = false;
-    } else {
-        showSuccess(usertype);
-    }
+        // Request completed
+        if (xhttp.readyState === 4) {
 
-    let pw = password.value;
+            submitButton.disabled = false;
+            submitButton.textContent = "Create Account";
 
-    if (pw === "") {
-        showError(password, "passwordError", "Password is required.");
-        valid = false;
-    } else if (pw.length < 8) {
-        showError(password, "passwordError", "Password must be at least 8 characters.");
-        valid = false;
-    } else if (!/[A-Z]/.test(pw)) {
-        showError(password, "passwordError", "Add at least one uppercase letter.");
-        valid = false;
-    } else if (!/[a-z]/.test(pw)) {
-        showError(password, "passwordError", "Add at least one lowercase letter.");
-        valid = false;
-    } else if (!/[0-9]/.test(pw)) {
-        showError(password, "passwordError", "Add at least one digit.");
-        valid = false;
-    } else if (!/[^A-Za-z0-9]/.test(pw)) {
-        showError(password, "passwordError", "Add at least one special character.");
-        valid = false;
-    } else {
-        showSuccess(password);
-    }
+            // Check HTTP status
+            if (xhttp.status >= 200 && xhttp.status < 300) {
 
-    if (confirm.value === "") {
-        showError(confirm, "confirmError", "Please confirm your password.");
-        valid = false;
-    } else if (confirm.value !== pw) {
-        showError(confirm, "confirmError", "Passwords do not match.");
-        valid = false;
-    } else {
-        showSuccess(confirm);
-    }
+                try {
 
-    if (valid) {
-        const account = {
-            fullname: fullname.value.trim(),
-            studentid: studentid.value.trim(),
-            email: email.value,
-            phone: phone.value.trim(),
-            usertype: usertype.value,
-            password: pw
-        };
+                    // Convert JSON text into JavaScript object
+                    var data = JSON.parse(xhttp.responseText);
 
-        localStorage.setItem("campusAccount", JSON.stringify(account));
+                    if (data.success) {
 
-        const result = document.getElementById("result");
-        result.textContent = "Account created for " + account.fullname + ". Redirecting to login...";
-        result.hidden = false;
+    resultMessage.textContent = data.message;
+    resultMessage.style.color = "green";
+    resultMessage.hidden = false;
 
-        form.reset();
-        email.value = "";
+    form.reset();
+    emailInput.value = "";
 
-        setTimeout(function () {
-            window.location.href = "Login.html";
-        }, 1500);
-    }
+    // Redirect to Login.php after 2 seconds
+    setTimeout(function () {
+        window.location.href = "Login.php";
+    }, 2000);
+
+} else {
+
+                        showErrors(data.errors || {});
+                    }
+
+                } catch (error) {
+
+                    resultMessage.textContent =
+                        "Invalid response received from server.";
+
+                    resultMessage.style.color = "red";
+                    resultMessage.hidden = false;
+
+                    console.error(error);
+                }
+
+            } else if (xhttp.status === 422) {
+
+                try {
+                    var data = JSON.parse(xhttp.responseText);
+                    showErrors(data.errors || {});
+                } catch (error) {
+                    resultMessage.textContent = "Validation failed.";
+                    resultMessage.style.color = "red";
+                    resultMessage.hidden = false;
+                }
+
+            } else {
+
+                resultMessage.textContent =
+                    "Server error: " + xhttp.status;
+
+                resultMessage.style.color = "red";
+                resultMessage.hidden = false;
+            }
+        }
+    };
+
+    // 5. Handle network error
+    xhttp.onerror = function () {
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Create Account";
+
+        resultMessage.textContent =
+            "Could not connect to the server.";
+
+        resultMessage.style.color = "red";
+        resultMessage.hidden = false;
+    };
+
+    // 6. Send form data to PHP
+    xhttp.send(new FormData(form));
+
 });
-
-function showError(input, errorId, message) {
-    input.classList.add("errorBorder");
-    input.classList.remove("successBorder");
-    document.getElementById(errorId).textContent = message;
-}
-
-function showSuccess(input) {
-    input.classList.remove("errorBorder");
-    input.classList.add("successBorder");
-}
-
-function clearErrors() {
-    let errors = document.querySelectorAll(".error");
-
-    errors.forEach(function (item) {
-        item.textContent = "";
-    });
-
-    let fields = document.querySelectorAll("input, select");
-
-    fields.forEach(function (field) {
-        field.classList.remove("errorBorder");
-        field.classList.remove("successBorder");
-    });
-
-    const result = document.getElementById("result");
-    result.textContent = "";
-    result.hidden = true;
-}

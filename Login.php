@@ -4,19 +4,20 @@ session_start();
 
 require_once __DIR__ . "/config/db.php";
 
-$message = "";
-$errors = [];
-
 $login_id = $_COOKIE["remember_user"] ?? "";
 
-// Check if form is submitted
+// Process AJAX login request
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    header("Content-Type: application/json; charset=UTF-8");
 
     $login_id = trim($_POST["login_id"] ?? "");
     $password = $_POST["password"] ?? "";
     $remember = isset($_POST["remember"]);
 
-    // 1. Validate Email or Student ID
+    $errors = [];
+
+    // Validate login ID
     if ($login_id === "") {
         $errors["login_id"] = "Email or Student ID is required.";
     } elseif (
@@ -26,12 +27,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $errors["login_id"] = "Enter a valid Email or Student ID.";
     }
 
-    // 2. Validate Password
+    // Validate password
     if ($password === "") {
         $errors["password"] = "Password is required.";
     }
 
-    // 3. Check database when there are no validation errors
     if (empty($errors)) {
 
         $sql = "SELECT id, fullname, studentid, email, usertype, password
@@ -39,65 +39,88 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 WHERE studentid = ? OR email = ?";
 
         $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ss", $login_id, $login_id);
-        $stmt->execute();
 
-        $result = $stmt->get_result();
+        if (!$stmt) {
 
-        if ($result->num_rows === 1) {
+            $errors["general"] = "Database error. Please try again.";
 
-            $user = $result->fetch_assoc();
+        } else {
 
-            // Verify password
-            if (password_verify($password, $user["password"])) {
+            $stmt->bind_param("ss", $login_id, $login_id);
+            $stmt->execute();
 
-                // Create a new session ID
-                session_regenerate_id(true);
+            $result = $stmt->get_result();
 
-                // Store user information in session
-                $_SESSION["user_id"] = $user["id"];
-                $_SESSION["fullname"] = $user["fullname"];
-                $_SESSION["studentid"] = $user["studentid"];
-                $_SESSION["email"] = $user["email"];
-                $_SESSION["usertype"] = $user["usertype"];
+            if ($result && $result->num_rows === 1) {
 
-                // Remember user using a cookie
-                if ($remember) {
+                $user = $result->fetch_assoc();
 
-                    setcookie("remember_user", $login_id, [
-                        "expires" => time() + (30 * 24 * 60 * 60),
-                        "path" => "/Project_G2/",
-                        "httponly" => true,
-                        "samesite" => "Lax"
+                if (password_verify($password, $user["password"])) {
+
+                    // Create a secure session
+                    session_regenerate_id(true);
+
+                    $_SESSION["user_id"] = $user["id"];
+                    $_SESSION["fullname"] = $user["fullname"];
+                    $_SESSION["studentid"] = $user["studentid"];
+                    $_SESSION["email"] = $user["email"];
+                    $_SESSION["usertype"] = $user["usertype"];
+
+                    // Remember Me cookie
+                    if ($remember) {
+
+                        setcookie("remember_user", $login_id, [
+                            "expires" => time() + (30 * 24 * 60 * 60),
+                            "path" => "/Project_G2/",
+                            "httponly" => true,
+                            "samesite" => "Lax"
+                        ]);
+
+                    } else {
+
+                        setcookie("remember_user", "", [
+                            "expires" => time() - 3600,
+                            "path" => "/Project_G2/",
+                            "httponly" => true,
+                            "samesite" => "Lax"
+                        ]);
+                    }
+
+                    $stmt->close();
+
+                    echo json_encode([
+                        "success" => true,
+                        "message" => "Login successful!",
+                        "redirect" => "Dashboard.html"
                     ]);
+
+                    exit();
 
                 } else {
 
-                    setcookie("remember_user", "", [
-                        "expires" => time() - 3600,
-                        "path" => "/Project_G2/",
-                        "httponly" => true,
-                        "samesite" => "Lax"
-                    ]);
+                    $errors["password"] = "Incorrect password.";
                 }
 
-                $stmt->close();
-                $conn->close();
-
-                // Go to dashboard
-                header("Location: Dashboard.html");
-                exit();
-
             } else {
-                $message = "Incorrect password.";
+
+                $errors["login_id"] =
+                    "Account not found. Please register first.";
             }
 
-        } else {
-            $message = "Account not found. Please register first.";
+            $stmt->close();
         }
-
-        $stmt->close();
     }
+
+    // Return errors as JSON
+    http_response_code(422);
+
+    echo json_encode([
+        "success" => false,
+        "message" => "Login failed.",
+        "errors" => $errors
+    ]);
+
+    exit();
 }
 ?>
 
@@ -108,7 +131,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Campus Lost and Found - Login</title>
+    <title>Login - Campus Lost & Found Platform</title>
 
     <link rel="stylesheet" href="Login.css">
 </head>
@@ -117,13 +140,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <header>
         <h1>Campus Lost & Found Platform</h1>
-
-        <nav>
-            <a href="Registration.php">Home</a>
-            <a href="#">Lost</a>
-            <a href="#">Found</a>
-            <a href="#">Collect</a>
-        </nav>
     </header>
 
     <main class="login-main">
@@ -136,14 +152,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 Welcome back! Login to find your lost items.
             </p>
 
-            <?php if ($message !== ""): ?>
-                <p id="result" style="color:red;">
-                    <?php echo htmlspecialchars($message); ?>
-                </p>
-            <?php endif; ?>
+            <!-- AJAX message -->
+            <p id="result" hidden></p>
 
-            <form id="loginForm" method="POST"
-                  action="Login.php" novalidate>
+            <!-- Login Form -->
+            <form id="loginForm"
+                  method="POST"
+                  action="Login.php"
+                  novalidate>
 
                 <label for="email">Email / Student ID</label>
 
@@ -152,12 +168,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     id="email"
                     name="login_id"
                     placeholder="Enter your email or ID"
-                    value="<?php echo htmlspecialchars($login_id); ?>"
+                    value="<?php echo htmlspecialchars($login_id, ENT_QUOTES, 'UTF-8'); ?>"
                 >
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["login_id"] ?? ""); ?>
-                </span>
+                <span class="error" id="loginIdError"></span>
 
 
                 <label for="password">Password</label>
@@ -169,32 +183,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     placeholder="Enter your password"
                 >
 
-                <span class="error">
-                    <?php echo htmlspecialchars($errors["password"] ?? ""); ?>
-                </span>
+                <span class="error" id="passwordError"></span>
 
-                <p class="forgot-link">
+
+                <div class="forgot-link">
                     <a href="#">Forgot Password?</a>
-                </p>
+                </div>
+
 
                 <label>
-                    <input type="checkbox" name="remember"
-                        style="display:inline; width:auto;">
+                    <input
+                        type="checkbox"
+                        name="remember"
+                        style="width:auto; display:inline; padding:0; margin:0 6px 0 0;"
+                    >
                     Remember Me
                 </label>
 
-                <button type="submit">Login</button>
+                <button type="submit">
+                    Login
+                </button>
 
             </form>
 
-            <p class="account-link">
-                Don't have an account?
-                <a href="Registration.php">Register</a>
-            </p>
+            <div class="account-link">
+                <p>
+                    Don't have an account?
+                    <a href="Registration.php">Register</a>
+                </p>
+            </div>
 
         </div>
 
     </main>
+
+    <script src="Login.js"></script>
 
 </body>
 </html>

@@ -1,136 +1,150 @@
 
-const form = document.getElementById("loginForm");
+// Get HTML elements
+var form = document.getElementById("loginForm");
 
-let wrongAttempts = 0;
-let isLocked = false;
+var loginInput = document.getElementById("email");
+var passwordInput = document.getElementById("password");
+var resultMessage = document.getElementById("result");
 
-form.addEventListener("submit", function (event) {
-    event.preventDefault();
-    clearErrors();
+// Error field mapping
+var errorFields = {
+    login_id: "loginIdError",
+    password: "passwordError"
+};
 
-    let email = document.getElementById("email");
-    let password = document.getElementById("password");
+// Clear previous errors
+function clearErrors() {
 
-    let valid = true;
-
-    let idValue = email.value.trim();
-
-    if (idValue === "") {
-        showError(email, "emailError", "Email or Student ID is required.");
-        valid = false;
-    } else if (
-        !/^[0-9]{2}-[0-9]{5}-[0-9]$/.test(idValue) &&
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(idValue)
-    ) {
-        showError(email, "emailError", "Enter a valid email or Student ID.");
-        valid = false;
-    } else {
-        showSuccess(email);
+    for (var field in errorFields) {
+        document.getElementById(
+            errorFields[field]
+        ).textContent = "";
     }
 
-    if (password.value === "") {
-        showError(password, "passwordError", "Password is required.");
-        valid = false;
-    } else {
-        showSuccess(password);
-    }
+    document.querySelectorAll(".errorBorder").forEach(function (element) {
+        element.classList.remove("errorBorder");
+    });
 
-    if (!valid) {
-        return;
-    }
+    resultMessage.textContent = "";
+    resultMessage.hidden = true;
+}
 
-    if (isLocked) {
-        showError(password, "passwordError", "Locked. Try again after 1 minute.");
-        return;
-    }
+// Display server validation errors
+function showErrors(errors) {
 
-    let savedAccount = localStorage.getItem("campusAccount");
+    for (var field in errors) {
 
-    if (savedAccount === null) {
-        showError(email, "emailError", "No registered account found. Please register first.");
-        return;
-    }
-
-    let account = JSON.parse(savedAccount);
-
-    if (
-        idValue !== account.email &&
-        idValue !== account.studentid
-    ) {
-        showError(email, "emailError", "Email or Student ID is not registered.");
-        return;
-    }
-
-    if (password.value !== account.password) {
-        wrongAttempts++;
-
-        showError(password, "passwordError",
-            "Wrong password! Attempt " + wrongAttempts + " of 3.");
-
-        if (wrongAttempts >= 3) {
-            isLocked = true;
-            password.disabled = true;
-
-            document.getElementById("passwordError").textContent =
-                "Too many wrong attempts. Locked for 1 minute.";
-
-            setTimeout(function () {
-                isLocked = false;
-                wrongAttempts = 0;
-                password.disabled = false;
-                password.classList.remove("errorBorder");
-
-                document.getElementById("passwordError").textContent =
-                    "You can try again now.";
-            }, 60000);
+        if (field === "general") {
+            resultMessage.textContent = errors[field];
+            resultMessage.style.color = "red";
+            resultMessage.hidden = false;
+            continue;
         }
 
-        return;
+        var errorID = errorFields[field];
+
+        if (errorID) {
+
+            document.getElementById(errorID).textContent =
+                errors[field];
+
+            var input = form.elements[field];
+
+            if (input) {
+                input.classList.add("errorBorder");
+            }
+        }
     }
+}
 
-    wrongAttempts = 0;
+// AJAX Login form submission
+form.addEventListener("submit", function (event) {
 
-    sessionStorage.setItem("loggedInUser", JSON.stringify({
-        fullname: account.fullname,
-        studentid: account.studentid,
-        email: account.email,
-        usertype: account.usertype
-    }));
+    event.preventDefault();
 
-    document.getElementById("result").textContent =
-        "Login successful. Redirecting...";
+    clearErrors();
 
-    form.reset();
+    var submitButton = form.querySelector(
+        'button[type="submit"]'
+    );
 
-    setTimeout(function () {
-        window.location.href = "Dashboard.html";
-    }, 1000);
+    submitButton.disabled = true;
+    submitButton.textContent = "Logging in...";
+
+    // 1. Create XMLHttpRequest object
+    var xhttp = new XMLHttpRequest();
+
+    // 2. Configure POST request
+    xhttp.open("POST", form.action, true);
+
+    // 3. Set AJAX request header
+    xhttp.setRequestHeader(
+        "X-Requested-With",
+        "XMLHttpRequest"
+    );
+
+    // 4. Handle server response
+    xhttp.onreadystatechange = function () {
+
+        if (xhttp.readyState === 4) {
+
+            submitButton.disabled = false;
+            submitButton.textContent = "Login";
+
+            try {
+
+                // 5. Convert JSON text into JavaScript object
+                var data = JSON.parse(xhttp.responseText);
+
+                // 6. Check HTTP status and login result
+                if (xhttp.status >= 200 &&
+                    xhttp.status < 300 &&
+                    data.success) {
+
+                    resultMessage.textContent = data.message;
+                    resultMessage.style.color = "green";
+                    resultMessage.hidden = false;
+
+                    form.reset();
+
+                    // 7. Redirect after successful login
+                    setTimeout(function () {
+                        window.location.href = data.redirect;
+                    }, 1000);
+
+                } else {
+
+                    showErrors(data.errors || {});
+
+                }
+
+            } catch (error) {
+
+                resultMessage.textContent =
+                    "Invalid response received from server.";
+
+                resultMessage.style.color = "red";
+                resultMessage.hidden = false;
+
+                console.error(error);
+            }
+        }
+    };
+
+    // 8. Handle network error
+    xhttp.onerror = function () {
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Login";
+
+        resultMessage.textContent =
+            "Could not connect to the server.";
+
+        resultMessage.style.color = "red";
+        resultMessage.hidden = false;
+    };
+
+    // 9. Send form data to PHP
+    xhttp.send(new FormData(form));
+
 });
-
-function showError(input, errorId, message) {
-    input.classList.add("errorBorder");
-    input.classList.remove("successBorder");
-    document.getElementById(errorId).textContent = message;
-}
-
-function showSuccess(input) {
-    input.classList.remove("errorBorder");
-    input.classList.add("successBorder");
-}
-
-function clearErrors() {
-    let errors = document.querySelectorAll(".error");
-
-    errors.forEach(function (item) {
-        item.textContent = "";
-    });
-
-    let fields = document.querySelectorAll("input, select");
-
-    fields.forEach(function (field) {
-        field.classList.remove("errorBorder");
-        field.classList.remove("successBorder");
-    });
-
-    document.getElementById("result").textContent = "";
-}
