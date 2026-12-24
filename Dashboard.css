@@ -1,5 +1,6 @@
 /* Reset & Base Styles */
-* {
+*{
+
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -204,6 +205,26 @@ body {
 
 .btn-search:hover {
   background-color: #006666;
+}
+
+/* Validation Styles */
+.error {
+  display: block;
+  margin-top: 8px;
+  color: #d9534f;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.errorBorder {
+  border: 2px solid #d9534f !important;
+  background-color: #fff5f5 !important;
+}
+
+.successBorder {
+  border: 2px solid #4caf50 !important;
+  background-color: #f4fbf5 !important;
 }
 
 /* Recent Items Section */
