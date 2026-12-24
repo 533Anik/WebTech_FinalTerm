@@ -1,21 +1,24 @@
 <?php
-// Login check used by the dashboard
-session_start();
+require_once __DIR__ . '/config/session.php';
 
-$isDirectVisit = basename($_SERVER["SCRIPT_FILENAME"]) === basename(__FILE__);
-
-if (!isset($_SESSION["user_id"])) {
-    if ($isDirectVisit) {
-        header("Location: Login.php");
-    } else {
-        http_response_code(401);
-        header("Content-Type: application/json; charset=UTF-8");
-        echo json_encode(["success" => false, "message" => "Please log in."]);
+if (isset($_SESSION['user_id'])) {
+    require_once __DIR__ . '/config/db.php';
+    try {
+        $user = query('SELECT id, fullname, studentid, email, phone, usertype FROM users WHERE id = ?',
+                      [$_SESSION['user_id']])->fetch_assoc();
+    } catch (mysqli_sql_exception $error) {
+        databaseError($error);
     }
-    exit;
 }
 
-if ($isDirectVisit) {
-    header("Location: Dashboard.html");
-    exit;
+if (empty($user)) {
+    unset($_SESSION['user_id']);
+    if ($ajax) {
+        jsonResponse(['success' => false, 'message' => 'Please log in.'], 401);
+    }
+    redirect('Login.php');
+}
+
+if (basename($_SERVER['SCRIPT_FILENAME']) === 'Dashboard_login.php') {
+    redirect('Dashboard.php');
 }
