@@ -1,9 +1,4 @@
 
--- ==========================================
--- CAMPUS LOST & FOUND PLATFORM
--- Complete Shared Database
--- Database: campus_lost_found
--- ==========================================
 
 CREATE DATABASE IF NOT EXISTS campus_lost_found
 CHARACTER SET utf8mb4
@@ -12,10 +7,6 @@ COLLATE utf8mb4_unicode_ci;
 USE campus_lost_found;
 
 
--- ==========================================
--- TABLE 1: USERS
--- Registration and Login
--- ==========================================
 
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -41,11 +32,6 @@ CREATE TABLE IF NOT EXISTS users (
 
 ) ENGINE=InnoDB;
 
-
--- ==========================================
--- TABLE 2: CATEGORIES
--- ==========================================
-
 CREATE TABLE IF NOT EXISTS categories (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
@@ -67,10 +53,6 @@ INSERT IGNORE INTO categories (name) VALUES
 ('Other');
 
 
--- ==========================================
--- TABLE 3: ITEMS
--- Lost and Found Reports
--- ==========================================
 
 CREATE TABLE IF NOT EXISTS items (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -113,6 +95,3 @@ CREATE TABLE IF NOT EXISTS items (
 ) ENGINE=InnoDB;
 
 
--- ==========================================
--- DATABASE SETUP COMPLETE
--- ==========================================

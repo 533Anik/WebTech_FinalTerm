@@ -1,282 +1,229 @@
-// ---------- SELECT ----------
-const form = document.getElementById("myForm");
-const submitBtn = document.getElementById("submitBtn");
-const resetBtn = document.getElementById("resetBtn");
-const confirmBox = document.getElementById("confirm");
-const overlay = document.getElementById("overlay");
-const summaryList = document.getElementById("summaryList");
+"use strict";
 
-// ---------- REMEMBER ----------
-let submittedReports = [];   // every report sent in this visit
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("reportForm");
+    const loading = document.getElementById("initialLoading");
+    const pageMessage = document.getElementById("pageMessage");
+    const typeInputs = document.querySelectorAll('input[name="type"]');
+    const itemNowGroup = document.getElementById("itemNowGroup");
+    const categorySelect = document.getElementById("categoryId");
+    const dateInput = document.getElementById("itemDate");
+    const submitButton = document.getElementById("submitButton");
+    let csrfToken = "";
 
+    function showPageMessage(message, kind = "error") {
+        pageMessage.textContent = message;
+        pageMessage.className = `page-message ${kind}`;
+        pageMessage.hidden = false;
+    }
 
-// ---------- LISTEN ----------
+    function clearErrors() {
+        document.querySelectorAll(".field-error").forEach(el => {
+            el.textContent = "";
+        });
+        document.querySelectorAll(".invalid").forEach(el => {
+            el.classList.remove("invalid");
+        });
+        pageMessage.hidden = true;
+    }
 
-// Submit stays disabled until the box is ticked
-confirmBox.addEventListener("change", function () {
-  submitBtn.disabled = !confirmBox.checked;
-});
+    function setFieldError(fieldName, message) {
+        const errorElement = document.getElementById(`${fieldName}Error`);
+        if (errorElement) errorElement.textContent = message;
 
-// Reset button
-resetBtn.addEventListener("click", function () {
-  form.reset();
-  clearErrors();
-  resetExtras();
-});
+        const controls = document.querySelectorAll(`[name="${fieldName}"]`);
+        controls.forEach(control => control.classList.add("invalid"));
+    }
 
-// Pop-up: OK, x, and a click on the dark area close it
-document.getElementById("okBtn").addEventListener("click", function () {
-  overlay.classList.remove("show");
-});
+    function selectedType() {
+        return document.querySelector('input[name="type"]:checked')?.value || "";
+    }
 
-document.getElementById("closeBtn").addEventListener("click", function () {
-  overlay.classList.remove("show");
-});
+    function updateTypeFields() {
+        const isFound = selectedType() === "found";
+        itemNowGroup.hidden = !isFound;
+        if (!isFound) {
+            document.querySelectorAll('input[name="item_now"]').forEach(input => {
+                input.checked = false;
+                input.classList.remove("invalid");
+            });
+            document.getElementById("item_nowError").textContent = "";
+        }
+    }
 
-overlay.addEventListener("click", function (event) {
-  if (event.target === overlay) {
-    overlay.classList.remove("show");
-  }
-});
+    typeInputs.forEach(input => input.addEventListener("change", updateTypeFields));
 
+    function populateCategories(categories) {
+        categorySelect.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select a category";
+        categorySelect.appendChild(placeholder);
 
-// ---------- CHANGE: validate on submit ----------
-form.addEventListener("submit", function (event) {
-  event.preventDefault();   // stops page reload on submit
-  clearErrors();
+        categories.forEach(category => {
+            const option = document.createElement("option");
+            option.value = String(category.id);
+            option.textContent = category.name;
+            categorySelect.appendChild(option);
+        });
+    }
 
-  let itemName = document.getElementById("itemName");
-  let category = document.getElementById("category");
-  let description = document.getElementById("description");
-  let area = document.getElementById("area");
-  let locationDetail = document.getElementById("locationDetail");
-  let dateFound = document.getElementById("dateFound");
-  let reporterName = document.getElementById("reporterName");
-  let reporterId = document.getElementById("reporterId");
-  let email = document.getElementById("email");
-  let phone = document.getElementById("phone");
+    async function initializeForm() {
+        try {
+            const response = await fetch("Report.php?action=init", {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "Accept": "application/json" }
+            });
+            const data = await response.json();
 
-  let currentLocation = document.querySelector('input[name="currentLocation"]:checked');
-  let role = document.querySelector('input[name="role"]:checked');
+            if (response.status === 401) {
+                window.location.href = "Login.php";
+                return;
+            }
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Unable to initialize report form.");
+            }
 
-  let valid = true;
+            csrfToken = data.csrf_token;
+            document.getElementById("csrfToken").value = csrfToken;
+            dateInput.max = data.today;
+            populateCategories(data.categories || []);
 
-  // Item name
-  if (itemName.value.trim() === "") {
-    showError(itemName, "itemNameError", "Item name is required.");
-    valid = false;
-  } else if (itemName.value.trim().length < 3) {
-    showError(itemName, "itemNameError", "Item name must be at least 3 characters.");
-    valid = false;
-  } else if (!/^[A-Za-z0-9 ]+$/.test(itemName.value.trim())) {
-    showError(itemName, "itemNameError", "Only letters, numbers and spaces are allowed.");
-    valid = false;
-  } else {
-    showSuccess(itemName);
-  }
+            document.getElementById("reporterName").textContent = data.reporter.fullname || "—";
+            document.getElementById("reporterStudentId").textContent = data.reporter.studentid || "—";
+            document.getElementById("reporterEmail").textContent = data.reporter.email || "—";
+            document.getElementById("reporterPhone").textContent = data.reporter.phone || "—";
+            document.getElementById("reporterRole").textContent = data.reporter.usertype || "—";
 
-  // Category
-  if (category.value === "") {
-    showError(category, "categoryError", "Please select a category.");
-    valid = false;
-  } else {
-    showSuccess(category);
-  }
+            // Preselect the type when coming from the Dashboard action button.
+            const requestedType = new URLSearchParams(window.location.search).get("type");
+            if (requestedType === "lost" || requestedType === "found") {
+                const radio = document.querySelector(`input[name="type"][value="${requestedType}"]`);
+                if (radio) radio.checked = true;
+            }
+            updateTypeFields();
 
-  // Description
-  if (description.value.trim() === "") {
-    showError(description, "descriptionError", "Description is required.");
-    valid = false;
-  } else if (description.value.trim().length < 10) {
-    showError(description, "descriptionError", "Description must be at least 10 characters.");
-    valid = false;
-  } else {
-    showSuccess(description);
-  }
+            loading.hidden = true;
+            form.hidden = false;
+        } catch (error) {
+            loading.hidden = true;
+            showPageMessage(error.message);
+            console.error("Report initialization error:", error);
+        }
+    }
 
-  // Campus area
-  if (area.value === "") {
-    showError(area, "areaError", "Please select the campus area.");
-    valid = false;
-  } else {
-    showSuccess(area);
-  }
+    function validateForm() {
+        clearErrors();
+        let valid = true;
 
-  // Exact location
-  if (locationDetail.value.trim() === "") {
-    showError(locationDetail, "locationDetailError", "Exact location is required.");
-    valid = false;
-  } else if (locationDetail.value.trim().length < 3) {
-    showError(locationDetail, "locationDetailError", "Please describe the location in more detail.");
-    valid = false;
-  } else {
-    showSuccess(locationDetail);
-  }
+        const type = selectedType();
+        const title = document.getElementById("title").value.trim();
+        const description = document.getElementById("description").value.trim();
+        const location = document.getElementById("location").value.trim();
+        const date = dateInput.value;
+        const category = categorySelect.value;
+        const itemNow = document.querySelector('input[name="item_now"]:checked');
+        const confirmed = document.getElementById("confirmation").checked;
 
-  // Date found
-  if (dateFound.value === "") {
-    showError(dateFound, "dateError", "Date found is required.");
-    valid = false;
-  } else {
-    showSuccess(dateFound);
-  }
+        if (!type) {
+            setFieldError("type", "Choose whether you lost or found the item.");
+            valid = false;
+        }
+        if (title.length < 3 || title.length > 100) {
+            setFieldError("title", "Item name must contain 3 to 100 characters.");
+            valid = false;
+        }
+        if (!category) {
+            setFieldError("category_id", "Please select a category.");
+            valid = false;
+        }
+        if (location.length < 3 || location.length > 100) {
+            setFieldError("location", "Location must contain 3 to 100 characters.");
+            valid = false;
+        }
+        if (!date) {
+            setFieldError("item_date", "Please select the date.");
+            valid = false;
+        } else if (date > dateInput.max) {
+            setFieldError("item_date", "Date cannot be in the future.");
+            valid = false;
+        }
+        if (description.length < 10 || description.length > 1000) {
+            setFieldError("description", "Description must contain 10 to 1000 characters.");
+            valid = false;
+        }
+        if (type === "found" && !itemNow) {
+            setFieldError("item_now", "Select where the found item is currently kept.");
+            valid = false;
+        }
+        if (!confirmed) {
+            setFieldError("confirmation", "Please confirm the information is accurate.");
+            valid = false;
+        }
+        return valid;
+    }
 
-  // Where is the item now (radio)
-  if (currentLocation === null) {
-    document.getElementById("currentError").innerHTML =
-      "Please tell us where the item is now.";
-    valid = false;
-  }
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!validateForm()) return;
 
-  // Role (radio)
-  if (role === null) {
-    document.getElementById("roleError").innerHTML =
-      "Please select Student or Faculty / Staff.";
-    valid = false;
-  }
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
 
-  // Full name
-  if (reporterName.value.trim() === "") {
-    showError(reporterName, "reporterNameError", "Name is required.");
-    valid = false;
-  } else if (!/^[A-Za-z ]+$/.test(reporterName.value.trim())) {
-    showError(reporterName, "reporterNameError", "Only letters and spaces are allowed.");
-    valid = false;
-  } else {
-    showSuccess(reporterName);
-  }
+        try {
+            const formData = new FormData(form);
+            const response = await fetch("Report.php", {
+                method: "POST",
+                body: formData,
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {
+                    "Accept": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                }
+            });
+            const data = await response.json();
 
-  // University ID
-  if (reporterId.value.trim() === "") {
-    showError(reporterId, "reporterIdError", "University ID is required.");
-    valid = false;
-  } else if (reporterId.value.trim().length < 4) {
-    showError(reporterId, "reporterIdError", "ID must be at least 4 characters.");
-    valid = false;
-  } else {
-    showSuccess(reporterId);
-  }
+            if (response.status === 401) {
+                window.location.href = "Login.php";
+                return;
+            }
 
-  // Email
-  if (email.value.trim() === "") {
-    showError(email, "emailError", "Email is required.");
-    valid = false;
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-    showError(email, "emailError", "Invalid email address.");
-    valid = false;
-  } else {
-    showSuccess(email);
-  }
+            if (!response.ok || !data.success) {
+                if (data.errors) {
+                    Object.entries(data.errors).forEach(([field, message]) => {
+                        setFieldError(field, message);
+                    });
+                }
+                throw new Error(data.message || "Report could not be submitted.");
+            }
 
-  // Phone
-  if (phone.value.trim() === "") {
-    showError(phone, "phoneError", "Phone number is required.");
-    valid = false;
-  } else if (!/^01[0-9]{9}$/.test(phone.value.trim())) {
-    showError(phone, "phoneError", "Enter 11 digits starting with 01.");
-    valid = false;
-  } else {
-    showSuccess(phone);
-  }
+            csrfToken = data.csrf_token || csrfToken;
+            showPageMessage(data.message, "success");
+            form.reset();
+            // form.reset() clears the hidden token, so restore the newly rotated token.
+            document.getElementById("csrfToken").value = csrfToken;
+            updateTypeFields();
+            window.scrollTo({ top: 0, behavior: "smooth" });
 
-  // Confirmation checkbox
-  if (!confirmBox.checked) {
-    document.getElementById("confirmError").innerHTML =
-      "You must confirm before submitting.";
-    valid = false;
-  }
+            // Keep the reporter data and categories in place; return to Dashboard on request.
+            const dashboardLink = document.createElement("a");
+            dashboardLink.href = data.redirect || "Dashboard.php";
+            dashboardLink.className = "success-dashboard-link";
+            dashboardLink.textContent = "View Dashboard";
+            pageMessage.appendChild(document.createTextNode(" "));
+            pageMessage.appendChild(dashboardLink);
 
-  // Duplicate check (same item, place and date already reported)
-  if (valid) {
-    submittedReports.forEach(function (report) {
-      if (
-        report.item === itemName.value.trim() &&
-        report.location === locationDetail.value.trim() &&
-        report.date === dateFound.value
-      ) {
-        showError(itemName, "itemNameError", "You already reported this item.");
-        valid = false;
-      }
+        } catch (error) {
+            showPageMessage(error.message);
+            console.error("Report submission error:", error);
+        } finally {
+            submitButton.disabled = false;
+            submitButton.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Report';
+        }
     });
-  }
 
-  // Success
-  if (valid) {
-    let report = {
-      id: "FND-" + (Math.floor(Math.random() * 9000) + 1000),
-      item: itemName.value.trim(),
-      category: category.value,
-      area: area.value,
-      location: locationDetail.value.trim(),
-      date: dateFound.value,
-      itemNow: currentLocation.value,
-      reporter: reporterName.value.trim() + " (" + role.value + ")",
-      status: "Pending verification"
-    };
-
-    submittedReports.push(report);
-    showSummary(report);
-
-    form.reset();
-    clearErrors();
-    resetExtras();
-  }
+    initializeForm();
 });
-
-// ---------- Functions ----------
-
-// Show error
-function showError(input, errorId, message) {
-  input.classList.add("errorBorder");
-  input.classList.remove("successBorder");
-  document.getElementById(errorId).innerHTML = message;
-}
-
-// Show success
-function showSuccess(input) {
-  input.classList.remove("errorBorder");
-  input.classList.add("successBorder");
-}
-
-// Clear all errors
-function clearErrors() {
-  let errors = document.querySelectorAll(".error");
-  errors.forEach(function (item) {
-    item.innerHTML = "";
-  });
-
-  let fields = document.querySelectorAll("input, select, textarea");
-  fields.forEach(function (field) {
-    field.classList.remove("errorBorder");
-    field.classList.remove("successBorder");
-  });
-}
-
-// Submit button back to the disabled starting state
-function resetExtras() {
-  submitBtn.disabled = true;
-}
-
-// Fill the pop-up and open it
-function showSummary(report) {
-  let lines = [
-    "Report ID: " + report.id,
-    "Item: " + report.item,
-    "Category: " + report.category,
-    "Found at: " + report.area + ", " + report.location,
-    "Date found: " + report.date,
-    "Item is now: " + report.itemNow,
-    "Reported by: " + report.reporter,
-    "Status: " + report.status
-  ];
-
-  summaryList.innerHTML = "";
-
-  lines.forEach(function (text) {
-    let li = document.createElement("li");
-    li.textContent = text;
-    summaryList.appendChild(li);
-  });
-
-  overlay.classList.add("show");
-}

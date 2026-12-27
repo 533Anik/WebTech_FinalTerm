@@ -1,100 +1,381 @@
+
 <?php
-require_once __DIR__ . "/Dashboard_login.php";
-header("Content-Type: application/json; charset=UTF-8");
-header("Cache-Control: no-store");
 
-function run($conn, $sql, $params = []) {
-    $stmt = $conn->prepare($sql);
-    if ($params) {
-        $stmt->bind_param(str_repeat("s", count($params)), ...$params);
-    }
-    $stmt->execute();
-    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+// ==========================================
+// SESSION AND DATABASE
+// ==========================================
+
+require_once __DIR__ . "/config/session.php";
+require_once __DIR__ . "/config/db.php";
+
+
+// ==========================================
+// CHECK LOGIN
+// ==========================================
+
+if (empty($_SESSION["user_id"])) {
+    header("Location: Login.php");
+    exit();
 }
 
-function input($key) {
-    $value = $_GET[$key] ?? "";
-    return is_string($value) ? trim($value) : "";
+
+// ==========================================
+// GET LOGGED-IN USER
+// ==========================================
+
+$userId = (int) $_SESSION["user_id"];
+
+$stmt = $conn->prepare(
+    "SELECT fullname FROM users WHERE id = ?"
+);
+
+if (!$stmt) {
+    die("Database error.");
 }
 
-try {
-    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-    require_once __DIR__ . "/config/db.php";
+$stmt->bind_param("i", $userId);
+$stmt->execute();
 
-    // Server-side validation
-    $q = input("q");
-    $date = input("date");
-    $error = "";
+$result = $stmt->get_result();
 
-    if ($q !== "" && (strlen($q) < 2 || strlen($q) > 100)) {
-        $error = "Search text must be 2 to 100 characters.";
-    } elseif ($date !== "") {
-        $d = DateTime::createFromFormat("Y-m-d", $date);
-        date_default_timezone_set("Asia/Dhaka");
-        if (!$d || $d->format("Y-m-d") !== $date || $date > date("Y-m-d")) {
-            $error = "Enter a valid date that is not in the future.";
-        }
-    }
+$user = $result->fetch_assoc();
 
-    if ($error !== "") {
-        http_response_code(422);
-        echo json_encode(["success" => false, "message" => $error]);
-        exit;
-    }
+$stmt->close();
 
-    $where = ["i.status = 'open'"];
-    $params = [];
+if (!$user) {
 
-    if (input("q") !== "") {
-        $where[] = "(i.title LIKE ? OR i.description LIKE ?)";
-        $params[] = "%" . input("q") . "%";
-        $params[] = "%" . input("q") . "%";
-    }
+    $_SESSION = [];
+    session_destroy();
 
-    $filters = [
-        "type" => "i.type",
-        "category" => "i.category_id",
-        "location" => "i.location",
-        "date" => "i.item_date"
-    ];
-
-    foreach ($filters as $key => $column) {
-        if (input($key) !== "") {
-            $where[] = "$column = ?";
-            $params[] = input($key);
-        }
-    }
-
-    $items = run($conn,
-        "SELECT i.title, i.type, i.location, i.item_date, i.description, i.image,
-                i.contact_phone, c.name AS category, u.fullname AS reporter, u.email
-         FROM items i
-         JOIN categories c ON c.id = i.category_id
-         JOIN users u ON u.id = i.user_id
-         WHERE " . implode(" AND ", $where) . "
-         ORDER BY i.created_at DESC
-         LIMIT 20", $params);
-
-    $stats = run($conn,
-        "SELECT COUNT(*) AS total,
-                COALESCE(SUM(status = 'open'), 0) AS open,
-                COALESCE(SUM(status = 'resolved'), 0) AS resolved
-         FROM items WHERE user_id = ?", [$_SESSION["user_id"]]);
-
-    echo json_encode([
-        "success" => true,
-        "user" => $_SESSION["fullname"] ?? "User",
-        "stats" => $stats[0],
-        "items" => $items,
-        "categories" => run($conn, "SELECT id, name FROM categories ORDER BY name"),
-        "locations" => run($conn, "SELECT DISTINCT location FROM items WHERE status = 'open' ORDER BY location")
-    ]);
-
-} catch (Throwable $e) {
-    error_log($e->getMessage());
-    http_response_code(500);
-    echo json_encode([
-        "success" => false,
-        "message" => "Database error. Check config/db.php and that the users, categories and items tables exist."
-    ]);
+    header("Location: Login.php");
+    exit();
 }
+
+$userName = htmlspecialchars(
+    $user["fullname"],
+    ENT_QUOTES,
+    "UTF-8"
+);
+
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Campus Lost & Found Hub</title>
+
+    <link rel="stylesheet"
+          href="Dashboard.css?v=4">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+</head>
+
+<body>
+
+
+<!-- ==========================================
+     NAVIGATION BAR
+=========================================== -->
+
+<header class="navbar">
+
+    <div class="logo">
+
+        <i class="fa-solid fa-building-columns logo-icon"></i>
+
+        <div class="logo-text">
+
+            <span class="brand">CAMPUS</span>
+
+            <span class="subbrand">
+                LOST & FOUND HUB
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <nav class="nav-links">
+
+        <a href="Dashboard.php" class="active">
+            Home
+        </a>
+
+        
+
+        <a href="Found.html?type=found">
+            Found Items
+        </a>
+
+        <a href="Report.html">
+            Report Item
+        </a>
+
+        <a href="Dashboard.php">
+            My Reports
+        </a>
+
+        <a href="Profile.php">
+            Profile
+        </a>
+
+    </nav>
+
+
+    <div class="user-profile">
+
+        <i class="fa-solid fa-user"></i>
+
+        <span>
+            <?php echo $userName; ?>
+        </span>
+
+        <a href="Logout.php" class="logout-link">
+            Logout
+        </a>
+
+    </div>
+
+</header>
+
+
+<!-- ==========================================
+     HERO SECTION
+=========================================== -->
+
+<section class="hero-section">
+
+    <div class="hero-overlay"></div>
+
+    <div class="hero-content">
+
+        <h1>
+            Lost Something? Find It Here.
+        </h1>
+
+        <p>
+            Report lost or found items and help return belongings to their owners.
+        </p>
+
+
+        <!-- REPORT BUTTONS -->
+
+        <div class="action-buttons">
+
+
+            <a
+                href="Report.html?type=lost"
+                class="btn btn-red">
+
+                <span class="dot"></span>
+
+                Report Lost Item
+
+            </a>
+
+
+            <a
+                href="Found.html"
+                class="btn btn-green">
+
+                <span class="dot"></span>
+
+                Report Found Item
+
+            </a>
+
+
+        </div>
+
+
+        <!-- ==================================
+             SEARCH FORM
+        =================================== -->
+
+        <form id="searchForm" class="search-bar">
+
+
+            <div class="search-input-wrapper">
+
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Search for lost or found items..."
+                    maxlength="100">
+
+            </div>
+
+
+            <select
+                id="categorySelect"
+                class="select-box">
+
+                <option value="">
+                    All Categories
+                </option>
+
+            </select>
+
+
+            <select
+                id="locationSelect"
+                class="select-box">
+
+                <option value="">
+                    All Locations
+                </option>
+
+            </select>
+
+
+            <input
+                type="date"
+                id="dateInput"
+                class="select-box date-box"
+                aria-label="Date">
+
+
+            <button
+                type="submit"
+                class="btn-search">
+
+                Search
+
+            </button>
+
+
+            <button
+                type="reset"
+                class="btn-reset">
+
+                Reset
+
+            </button>
+
+
+        </form>
+
+
+        <span
+            class="error"
+            id="searchError">
+        </span>
+
+    </div>
+
+</section>
+
+
+<!-- ==========================================
+     RECENT ITEMS
+=========================================== -->
+
+<section class="recent-items-container">
+
+    <h2>Recent Items</h2>
+
+
+    <p id="loadingMessage">
+        Loading items...
+    </p>
+
+
+    <p
+        id="dashboardMessage"
+        aria-live="polite">
+    </p>
+
+
+    <!-- AJAX DATABASE RESULTS -->
+
+    <div
+        class="cards-grid"
+        id="cardsGrid">
+    </div>
+
+
+    <!-- NO ITEMS MESSAGE -->
+
+    <p
+        id="emptyMessage"
+        class="empty-message"
+        hidden>
+    </p>
+
+
+</section>
+
+
+<!-- ==========================================
+     ITEM DETAILS MODAL
+=========================================== -->
+
+<div
+    id="detailsModal"
+    class="modal"
+    hidden>
+
+
+    <div class="modal-content">
+
+
+        <button
+            type="button"
+            id="closeModal"
+            class="close-modal">
+
+            &times;
+
+        </button>
+
+
+        <h2 id="modalTitle">
+            Item Details
+        </h2>
+
+
+        <div id="modalBody">
+
+        </div>
+
+
+    </div>
+
+</div>
+
+
+<!-- ==========================================
+     FOOTER
+=========================================== -->
+
+<footer class="footer">
+
+    <p>
+        &copy; <?php echo date("Y"); ?>
+        Campus Lost & Found Platform.
+        All Rights Reserved.
+    </p>
+
+</footer>
+
+
+<!-- DASHBOARD JAVASCRIPT -->
+
+<script src="Dashboard.js?v=4" defer></script>
+
+
+</body>
+
+</html>

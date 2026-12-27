@@ -1,115 +1,128 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Campus Lost and Found Platform</title>
+    <title>Found Items | Campus Lost &amp; Found Hub</title>
     <link rel="stylesheet" href="Found.css">
 </head>
 <body>
-
-    <!-- Navbar -->
     <header class="navbar">
-        <h2 class="logo">Campus Lost &amp; Found Hub</h2>
-        <nav>
-            <a href="Login.html">Home</a>
-            <a href="Report.html">Lost Items</a>
-            <a href="Found.html">Found Items</a>
+        <a class="logo" href="Dashboard.php">Campus Lost &amp; Found Hub</a>
+        <nav aria-label="Main navigation">
+            <a href="Dashboard.php">Home</a>
             <a href="Report.html">Report Item</a>
-            <a href="Login.html">My Reports</a>
-            <a href="#">Profile</a>
+            <a class="active" href="Found.html">Found Items</a>
+            <a href="Logout.php">Logout</a>
         </nav>
-        <span>User Name</span>
     </header>
 
-    <main class="container">
+    <main class="page-wrap">
+        <section class="intro">
+            <p class="eyebrow">COMMUNITY HELP DESK</p>
+            <h1>Report a Found Item</h1>
+            <p>Have you found something on campus? Share the details so its owner can get it back.</p>
+        </section>
 
-        <!-- Tab buttons -->
-        <div class="tabs">
-            <button id="lostTab" class="tab active">Lost Item</button>
-            <button id="foundTab" class="tab">Found Item</button>
-        </div>
+        <section class="panel form-panel">
+            <div class="section-heading">
+                <div>
+                    <h2 id="formHeading">Found Item Details</h2>
+                    <p>Fields marked with * are required.</p>
+                </div>
+            </div>
 
-        <!-- Lost Item Form -->
-        <form id="lostForm" class="card">
-            <h2>Report Lost Item</h2>
+            <div id="formMessage" class="message" role="status" aria-live="polite"></div>
 
-            <label for="lName">Item Name</label>
-            <input type="text" id="lName">
-            <span class="error"></span>
+            <form id="foundForm" novalidate>
+                <input type="hidden" id="reportId" name="id" value="">
 
-            <label for="lCategory">Category</label>
-            <select id="lCategory">
-                <option value="">Select a Category</option>
-                <option value="Electronics">Electronics</option>
-                <option value="Books">Books</option>
-                <option value="ID Card">ID Card</option>
-                <option value="Bag">Bag</option>
-                <option value="Others">Others</option>
-            </select>
-            <span class="error"></span>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="itemName">Item Name *</label>
+                        <input type="text" id="itemName" name="item_name" maxlength="100" placeholder="e.g. Student ID Card" required>
+                        <small class="field-error" data-error-for="itemName"></small>
+                    </div>
 
-            <label for="lDesc">Description</label>
-            <textarea id="lDesc" rows="3"></textarea>
+                    <div class="field">
+                        <label for="category">Category *</label>
+                        <select id="category" name="category" required>
+                            <option value="">Select a category</option>
+                            <option value="Electronics">Electronics</option>
+                            <option value="Bags">Bags</option>
+                            <option value="Bottles">Bottles</option>
+                            <option value="Keys">Keys</option>
+                            <option value="Books">Books</option>
+                            <option value="Clothing">Clothing</option>
+                            <option value="ID &amp; Cards">ID &amp; Cards</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <small class="field-error" data-error-for="category"></small>
+                    </div>
 
-            <label for="lLocation">Lost Location</label>
-            <input type="text" id="lLocation">
-            <span class="error"></span>
+                    <div class="field">
+                        <label for="location">Where did you find it? *</label>
+                        <input type="text" id="location" name="location" maxlength="150" placeholder="e.g. Library, D Building" required>
+                        <small class="field-error" data-error-for="location"></small>
+                    </div>
 
-            <label for="lDate">Lost Date</label>
-            <input type="date" id="lDate">
-            <span class="error"></span>
+                    <div class="field">
+                        <label for="keptAt">Where is the item currently kept? *</label>
+                        <input type="text" id="keptAt" name="kept_at" maxlength="255" placeholder="e.g. Security Office, Room 101" required>
+                        <small class="field-error" data-error-for="keptAt"></small>
+                    </div>
 
-            <label for="lTime">Approximate Time</label>
-            <select id="lTime">
-                <option value="">Time</option>
-                <option value="Morning">Morning</option>
-                <option value="Afternoon">Afternoon</option>
-                <option value="Evening">Evening</option>
-                <option value="Night">Night</option>
-            </select>
+                    <div class="field">
+                        <label for="foundDate">Found Date *</label>
+                        <input type="date" id="foundDate" name="report_date" required>
+                        <small class="field-error" data-error-for="foundDate"></small>
+                    </div>
 
-            <label for="lImage">Upload Image</label>
-            <input type="file" id="lImage">
+                    <div class="field">
+                        <label for="foundTime">Approximate Time</label>
+                        <select id="foundTime" name="report_time">
+                            <option value="">Select a time</option>
+                            <option value="Morning">Morning</option>
+                            <option value="Afternoon">Afternoon</option>
+                            <option value="Evening">Evening</option>
+                            <option value="Night">Night</option>
+                        </select>
+                    </div>
 
-            <label for="lInfo">Additional Information</label>
-            <textarea id="lInfo" rows="2"></textarea>
+                    <div class="field full-width">
+                        <label for="description">Item Description</label>
+                        <textarea id="description" name="description" rows="3" maxlength="1500" placeholder="Describe the item (colour, brand, identifying marks, etc.)"></textarea>
+                    </div>
 
-            <button type="submit" class="submit">Submit Report</button>
-        </form>
+                    <div class="field full-width">
+                        <label for="additionalInfo">Additional Information</label>
+                        <textarea id="additionalInfo" name="info" rows="2" maxlength="1000" placeholder="Any other helpful information"></textarea>
+                    </div>
+                </div>
 
-        <!-- Found Item Form -->
-        <form id="foundForm" class="card">
-            <h2>Report Found Item</h2>
+                <div class="form-actions">
+                    <button type="submit" id="submitButton" class="primary-btn">Submit Found Report</button>
+                    <button type="button" id="cancelEditButton" class="secondary-btn" hidden>Cancel Edit</button>
+                </div>
+            </form>
+        </section>
 
-            <label for="fName">Item Name</label>
-            <input type="text" id="fName">
-            <span class="error"></span>
-
-            <label for="fCategory">Category</label>
-            <select id="fCategory">
-                <option value="">Select a Category</option>
-                <option value="Electronics">Electronics</option>
-                <option value="Books">Books</option>
-                <option value="ID Card">ID Card</option>
-                <option value="Bag">Bag</option>
-                <option value="Others">Others</option>
-            </select>
-            <span class="error"></span>
-
-            <label for="fKept">Where is the item currently kept?</label>
-            <input type="text" id="fKept">
-            <span class="error"></span>
-
-            <label for="fDate">Found Date</label>
-            <input type="date" id="fDate">
-            <span class="error"></span>
-
-            <button type="submit" class="submit">Submit Report</button>
-        </form>
-
+        <section class="items-section">
+            <div class="section-heading list-heading">
+                <div>
+                    <h2>Recently Found Items</h2>
+                    <p>Found reports submitted by campus users.</p>
+                </div>
+                <button type="button" id="refreshButton" class="secondary-btn">Refresh List</button>
+            </div>
+            <div id="listMessage" class="message" role="status" aria-live="polite"></div>
+            <div id="foundItems" class="items-grid">
+                <p class="empty-state">Loading found items...</p>
+            </div>
+        </section>
     </main>
 
-    <script src="Found.js"></script>
+    <footer class="footer">Campus Lost &amp; Found Hub</footer>
+    <script src="Found.js" defer></script>
 </body>
 </html>
